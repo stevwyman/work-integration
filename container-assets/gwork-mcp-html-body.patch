@@ -1,0 +1,36 @@
+diff --git a/internal/tools/gmail/helpers.go b/internal/tools/gmail/helpers.go
+index f4be1c0..9dcffc3 100644
+--- a/internal/tools/gmail/helpers.go
++++ b/internal/tools/gmail/helpers.go
+@@ -44,6 +44,7 @@ type MessageDetail struct {
+ 	Date        string           `json:"date"`
+ 	MessageID   string           `json:"message_id,omitempty"`
+ 	Body        string           `json:"body"`
++	HTMLBody    string           `json:"html_body,omitempty"`
+ 	LabelIDs    []string         `json:"label_ids,omitempty"`
+ 	Attachments []AttachmentInfo `json:"attachments,omitempty"`
+ }
+@@ -81,6 +82,15 @@ func extractBody(msg *gmail.Message) string {
+ 	return ""
+ }
+ 
++// extractHTMLBody preserves table structure for callers that need to process
++// machine-readable report emails. It is returned only in structured output.
++func extractHTMLBody(msg *gmail.Message) string {
++	if msg.Payload == nil {
++		return ""
++	}
++	return findBodyPart(msg.Payload, "text/html")
++}
++
+ // findBodyPart recursively searches the message payload for a part with the given MIME type.
+ func findBodyPart(part *gmail.MessagePart, mimeType string) string {
+ 	if part.MimeType == mimeType && part.Body != nil && part.Body.Data != "" {
+@@ -192,6 +202,7 @@ func messageToDetail(msg *gmail.Message) MessageDetail {
+ 		Date:        extractHeader(msg, "Date"),
+ 		MessageID:   extractHeader(msg, "Message-ID"),
+ 		Body:        extractBody(msg),
++		HTMLBody:    extractHTMLBody(msg),
+ 		LabelIDs:    msg.LabelIds,
+ 		Attachments: attachments,
+ 	}

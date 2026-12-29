@@ -1,18 +1,21 @@
 services:
   google-workspace-mcp:
     build:
-      context: ..
+      context: .
       dockerfile: Dockerfile.gwork-mcp
     image: local/gwork-mcp:vmb-html-reports
     restart: unless-stopped
     container_name: gwork-mcp
     ports:
-      - 127.0.0.1:8005:8000
-    # ../.env is temporary backwards compatibility. Copy the Google settings
-    # into integrations/.env, then remove them from the VMB .env.
+      - 127.0.0.1:8005:8005
     env_file:
-      - ../.env
       - .env
+    environment:
+      ENABLED_SERVICES: gmail,drive,calendar
+      MCP_TRANSPORT: streamable-http
+      MCP_PORT: "8005"
+      WORKSPACE_MCP_BASE_URI: http://localhost
+      WORKSPACE_MCP_PERSISTENT_AUTH: "true"
     volumes:
       - credentials:/data/credentials:U
 
@@ -22,17 +25,14 @@ services:
     container_name: slack-mcp
     ports:
       - 127.0.0.1:8011:8011
-    env_file:
-      - .env
     environment:
       FASTMCP_HOST: 0.0.0.0
       FASTMCP_PORT: "8011"
-      MCP_TRANSPORT: streamable-http
       SLACK_MCP_DATA: /app/data
       SLACK_MCP_READ_ONLY: "true"
     user: "${LOCAL_UID:-501}:${LOCAL_GID:-20}"
     volumes:
-      - ${SLACK_MCP_DATA_DIR:-/Users/sweimann/.local/share/slack-mcp}:/app/data
+      - slack_data:/app/data:U
     command: ["slack-mcp", "--read-only"]
 
 volumes:
@@ -41,3 +41,7 @@ volumes:
   credentials:
     external: true
     name: credentials_data
+  # Slack authentication and cache data, retained independently of containers.
+  slack_data:
+    external: true
+    name: slack_mcp_data

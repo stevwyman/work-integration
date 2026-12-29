@@ -1,0 +1,30 @@
+# Pinned Gmail MCP build that exposes a message's existing HTML body only in
+# structured output. The importer uses it to parse report tables sent in email.
+FROM golang:1.26.2 AS builder
+
+ARG GWORK_MCP_COMMIT=b634882380ca1b03c1fc677a57d15306c9a8c33f
+WORKDIR /src
+
+RUN git init . \
+    && git remote add origin https://github.com/dhirmadi/google-workspace-mcp-go.git \
+    && git fetch --depth=1 origin "${GWORK_MCP_COMMIT}" \
+    && git checkout --detach FETCH_HEAD
+
+COPY container-assets/gwork-mcp-html-body.patch /tmp/gwork-mcp-html-body.patch
+RUN git apply /tmp/gwork-mcp-html-body.patch
+
+RUN --mount=type=cache,target=/go/pkg/mod go mod download
+RUN --mount=type=cache,target=/go/pkg/mod \
+    --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 GOOS=linux go build -trimpath -ldflags="-s -w" -o /bin/server ./cmd/server
+
+FROM gcr.io/distroless/static-debian12:nonroot
+
+COPY --from=builder /bin/server /server
+COPY --from=builder /src/configs/ /configs/
+
+ENV MCP_TRANSPORT=streamable-http
+ENV MCP_PORT=8000
+
+EXPOSE 8000
+ENTRYPOINT ["/server"]
