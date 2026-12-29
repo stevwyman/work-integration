@@ -1,0 +1,43 @@
+services:
+  google-workspace-mcp:
+    build:
+      context: ..
+      dockerfile: Dockerfile.gwork-mcp
+    image: local/gwork-mcp:vmb-html-reports
+    restart: unless-stopped
+    container_name: gwork-mcp
+    ports:
+      - 127.0.0.1:8005:8000
+    # ../.env is temporary backwards compatibility. Copy the Google settings
+    # into integrations/.env, then remove them from the VMB .env.
+    env_file:
+      - ../.env
+      - .env
+    volumes:
+      - credentials:/data/credentials:U
+
+  slack-mcp:
+    image: localhost/slack-mcp:local
+    restart: always
+    container_name: slack-mcp
+    ports:
+      - 127.0.0.1:8011:8011
+    env_file:
+      - .env
+    environment:
+      FASTMCP_HOST: 0.0.0.0
+      FASTMCP_PORT: "8011"
+      MCP_TRANSPORT: streamable-http
+      SLACK_MCP_DATA: /app/data
+      SLACK_MCP_READ_ONLY: "true"
+    user: "${LOCAL_UID:-501}:${LOCAL_GID:-20}"
+    volumes:
+      - ${SLACK_MCP_DATA_DIR:-/Users/sweimann/.local/share/slack-mcp}:/app/data
+    command: ["slack-mcp", "--read-only"]
+
+volumes:
+  # Reuse the existing OAuth token store; this volume is deliberately external
+  # so `compose down -v` for either stack cannot delete the credentials.
+  credentials:
+    external: true
+    name: credentials_data
